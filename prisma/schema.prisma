@@ -1,0 +1,97 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")  // e.g., mysql://user:pass@localhost:3306/asset_management
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Company {
+  id    Int     @id @default(autoincrement())
+  name  String  @unique
+  areas Area[]
+  employees Employee[]
+  assets Asset[]
+}
+
+model Category {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  assets Asset[]
+}
+
+model Area {
+  id         Int        @id @default(autoincrement())
+  name       String
+  companyId  Int
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  locations  Location[]
+  assignments AssetAssignment[]
+}
+
+model Location {
+  id          Int        @id @default(autoincrement())
+  name        String
+  areaId      Int
+  area        Area       @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  assignments AssetAssignment[]
+}
+
+model Employee {
+  id         Int        @id @default(autoincrement())
+  firstName  String
+  lastName   String
+  position   String?
+  companyId  Int
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  assignments AssetAssignment[]
+}
+
+model Asset {
+  id             Int        @id @default(autoincrement())
+  description    String     @db.Text
+  acquisitionDate DateTime?  @db.Date
+  updateDate     DateTime?  @default(now())
+  cost           Decimal?   @db.Decimal(10, 2)
+  currentValue   Decimal?   @db.Decimal(10, 2)
+  status         String     @default("active")  // ENUM in MySQL, string in Prisma
+  companyId      Int
+  categoryId     Int
+  company        Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category       Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  assignments    AssetAssignment[]
+  history        AssetHistory[]
+}
+
+model AssetAssignment {
+  id          Int      @id @default(autoincrement())
+  assetId     Int
+  employeeId  Int
+  areaId      Int
+  locationId  Int
+  startDate   DateTime  @default(now())
+  endDate     DateTime? @db.Date
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  area        Area     @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  location    Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+}
+
+model AssetHistory {
+  id        Int      @id @default(autoincrement())
+  assetId   Int
+  eventType String   // ENUM in MySQL
+  eventDate DateTime @default(now())
+  details   String?  @db.Text
+  userId    Int?
+  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id])
+}
+
+model User {
+  id        Int     @id @default(autoincrement())
+  username  String  @unique
+  password  String  // Hashed
+  history   AssetHistory[]
+}
